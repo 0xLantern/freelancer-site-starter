@@ -1,0 +1,346 @@
+/* --------------------------------------------------------------------------
+ * Home page motion (2026 redesign). The engines live in src/motion/ and load
+ * after hydration; everything here must read fine before they arrive and
+ * with JavaScript off. Colours come from the theme tokens, so light and dark
+ * both work.
+ * ------------------------------------------------------------------------ */
+
+/* ---- Lenis ---- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+/* ---- Fixed layers ---- */
+.motion-dot-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.portfolio-home > :not(.motion-dot-field):not(.motion-cursor):not(.motion-defs) {
+  position: relative;
+  z-index: 1;
+}
+.motion-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+.motion-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---- Results strip (reviews carousel engine) ---- */
+.results-strip {
+  margin-top: 40px;
+}
+.reviews {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.reviews.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.reviews--static {
+  overflow-x: auto;
+  cursor: auto;
+}
+.reviews__track {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  will-change: transform;
+}
+/* Spacing is a margin, not flex gap, so half the strip is exactly one loop. */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  margin-right: 16px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: rgb(var(--c-panel) / 0.85);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--c-line));
+}
+.review__meta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--c-fg-faint));
+}
+.review__quote {
+  margin: 0;
+}
+.review__text {
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: rgb(var(--c-fg));
+  overflow: hidden;
+}
+.review__text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.review__more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: rgb(var(--c-accent-deep));
+  cursor: pointer;
+}
+.review__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 0.875rem;
+  text-decoration: none;
+  color: rgb(var(--c-fg));
+}
+.review__footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgb(var(--c-accent-deep));
+  font-weight: 600;
+}
+@media (max-width: 639px) {
+  .review {
+    width: 280px;
+  }
+}
+
+/* ---- Particle word ---- */
+.particle-word {
+  display: block;
+  width: 100%;
+  height: clamp(110px, 18vw, 240px);
+  margin-top: 56px;
+}
+
+/* ---- Ink wipe (workflow section -> process rail) ---- */
+.motion-ink-host {
+  position: relative;
+}
+.ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100vh;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ink__edge {
+  position: absolute;
+  inset: -10vh -60px -60px;
+  filter: url(#ink-edge);
+}
+.ink__fill {
+  position: absolute;
+  inset: 0;
+  background: #efe6d6;
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+/* ---- Process rail (method-rail engine) ---- */
+.process-rail {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0;
+  border-radius: 0;
+  background: var(--method-bg, #efe6d6);
+  color: var(--method-fg, #0b1626);
+}
+.process-rail .portfolio-eyebrow {
+  color: inherit;
+  opacity: 0.65;
+}
+.process-rail__track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  will-change: transform;
+}
+.process-rail__panel {
+  flex: 0 0 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding-inline: clamp(20px, 5vw, 72px);
+}
+.process-rail__title {
+  max-width: 14ch;
+  font-size: clamp(2.2rem, 4.6vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+.process-rail__step {
+  font-size: clamp(3.5rem, 10vw, 9rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.process-rail__num {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.process-rail__lead {
+  max-width: 40ch;
+  font-size: clamp(1rem, 1.4vw, 1.2rem);
+  line-height: 1.6;
+  opacity: 0.82;
+}
+/* `.home p` gives every home paragraph the theme's soft text colour, which
+   outranks the class above: light grey on the pale panels in the dark theme,
+   dark grey on the ink panels in the light one. The rail's copy follows the
+   panel's own ink instead, like its label does. */
+.process-rail .process-rail__lead {
+  color: inherit;
+}
+.process-rail__progress {
+  position: absolute;
+  left: clamp(20px, 5vw, 72px);
+  right: clamp(20px, 5vw, 72px);
+  bottom: 36px;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.process-rail__progress span {
+  display: block;
+  height: 100%;
+  background: rgb(217 163 64);
+  transform: scaleX(var(--method-progress, 0));
+  transform-origin: left;
+}
+/* No pin on small screens, with reduced motion, or before the engine runs:
+   panels stack and each takes its own colour (set by the engine; the first
+   colour until then). */
+@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .process-rail__track {
+    flex-direction: column;
+  }
+  .process-rail__panel {
+    height: auto;
+    min-height: 60vh;
+    padding-block: 72px;
+  }
+  .process-rail__progress {
+    display: none;
+  }
+}
+
+/* ---- Dot blob (breathing full stop) ---- */
+.dot-blob {
+  display: inline-block;
+  width: 0.3em;
+  height: 0.3em;
+  margin-left: 0.02em;
+  vertical-align: baseline;
+  overflow: visible;
+  fill: rgb(217 163 64);
+}
+
+/* ---- Scramble labels keep their width while decoding ---- */
+[data-scramble] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Closing: workflow diagram + curved marquee ---- */
+.motion-closing-unused {
+  margin-top: 56px;
+  text-align: center;
+}
+.motion-flow {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 24vw, 300px);
+}
+.motion-closing__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(var(--c-fg-faint));
+  white-space: pre;
+}
+.marquee {
+  height: clamp(110px, 16vw, 220px);
+  margin-top: 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.marquee:active {
+  cursor: grabbing;
+}
+.marquee svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.marquee svg text {
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  fill: rgb(var(--c-fg));
+}
+.marquee__measure {
+  opacity: 0;
+}
+
+/* ---- Footer clocks ---- */
+.clocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clocks__city {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--c-fg-faint));
+}
+.clocks__time {
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--c-fg));
+}

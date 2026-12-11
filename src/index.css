@@ -1,0 +1,966 @@
+/* Self-hosted fonts (latin subset) — removes the Google Fonts round-trip */
+/*
+ * Only the families the site actually sets are declared here. Inter, Fraunces
+ * and Space Mono are still named in the stacks below them as fallbacks, but
+ * their @font-face rules are gone on purpose: a fallback declared as a webfont
+ * is not a fallback, it is a second download. Chrome was fetching
+ * inter-600.woff2 (47KB) on every route and four Inter weights plus Space Mono
+ * on /ar (262KB of fonts on one page) to stand in for glyphs it then never
+ * rendered in them - measured with CSS.getPlatformFontsForNode: zero elements
+ * were painting in Inter. Named without an @font-face they resolve to a local
+ * copy when the visitor has one and cost nothing when they do not, which is
+ * what a metric-compatible fallback is for.
+ *
+ * The woff2 files are still in public/fonts/ rather than deleted.
+ */
+/* A fallback behind Manrope, so only the Latin set Manrope covers: without a
+   range, one symbol Manrope lacks (the ⇄ on the home page) fetched all 27 KB. */
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('/fonts/plus-jakarta-sans-var.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/jetbrains-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/jetbrains-mono-500.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/jetbrains-mono-600.woff2') format('woff2'); }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Cross-document page transitions where supported (Chrome/Edge/Safari 18+);
+   PageTransition.tsx provides the JS fallback wipe elsewhere. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+/* A case study card's picture grows into the case study page's (see
+   lib/caseStudyMorph.ts). */
+::view-transition-group(cs-visual) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(cs-visual),
+::view-transition-new(cs-visual) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Theme reveal (ThemeToggle). Scoped to `data-theme-vt` so it never touches
+   the cross-document navigation transition above: the outgoing snapshot holds
+   still while the incoming one is wiped in from a collapsed circle, which the
+   Web Animations call in ThemeToggle then expands. The `clip-path` here pins
+   the start state so nothing paints unclipped between snapshot and script. */
+html[data-theme-vt="active"]::view-transition-old(root),
+html[data-theme-vt="active"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-vt="active"]::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-vt="active"]::view-transition-new(root) {
+  z-index: 2;
+  clip-path: var(--theme-vt-clip-from, circle(0% at 50% 50%));
+}
+
+@layer base {
+  /* -------------------------------------------------------------------
+   * Design tokens. Values are `R G B` triplets so Tailwind can apply opacity
+   * modifiers (see tailwind.config.js). Light is the default; `data-theme`
+   * on <html> swaps the set. Anything not listed here is derived in Tailwind.
+   * ----------------------------------------------------------------- */
+  :root {
+    color-scheme: light;
+    scroll-behavior: smooth;
+
+    /* ---- surfaces: warm cream page, white/ivory cards ---- */
+    --c-canvas: 239 230 214;
+    --c-canvas-sunk: 230 218 197;
+    --c-panel: 248 243 233;
+    --c-panel-alt: 243 235 221;
+    /* Pale blue wash behind the bento board. */
+    --c-wash: 233 220 196;
+    --c-wash-strong: 217 199 168;
+    /* Cards are opaque in light: the reference leans on borders, not glass. */
+    --panel-alpha: 1;
+    --panel-blur: 0px;
+    --panel-shadow: 0 1px 2px rgb(17 34 68 / 0.04), 0 10px 30px -20px rgb(17 34 68 / 0.22);
+    --panel-shadow-lift: 0 2px 6px rgb(17 34 68 / 0.05), 0 22px 46px -26px rgb(17 34 68 / 0.3);
+
+    /* ---- ink: deep navy headings, muted blue-grey body ---- */
+    --c-fg: 11 22 38;
+    --c-fg-soft: 66 74 88;
+    --c-fg-faint: 92 98 108;
+    --c-fg-on-solid: 255 255 255;
+
+    /* ---- hairlines ---- */
+    --c-line: 214 200 176;
+    --c-line-soft: 228 217 197;
+
+    /* ---- accent: bright orange for tiles, a deeper orange for text ---- */
+    --c-accent: 217 163 64;
+    --c-accent-soft: 244 228 196;
+    --c-accent-deep: 118 75 13;
+    /* Hover for a filled accent button: darker, so text on it stays AA. */
+    --c-accent-hover: 196 140 40;
+    --c-accent-ink: 11 22 38;
+
+    /* Primary solid: deep navy, white on it. */
+    --c-navy: 11 22 38;
+    --c-navy-hover: 20 36 60;
+
+    /* Plate for third-party logos — light in both themes, because client
+       marks are dark-ink artwork on transparency. */
+    --c-plate: 255 255 255;
+    --c-plate-ink: 17 34 68;
+
+    /* legacy hex vars for the components still reading them directly */
+    --bg: #efe6d6;
+    --surface: #f8f3e9;
+    --surface-alt: #f3ebdd;
+    --ink: #0b1626;
+    --muted: #424a58;
+    --line: #d6c8b0;
+    --navy: #0b1626;
+    --navy-dark: #06101c;
+    --gold: #764b0d;
+    --gold-soft: #d9a340;
+    --success: #1f7a5a;
+    --danger: #b94242;
+    --studio-bg: #efe6d6;
+    --studio-bg-deep: #e6dac5;
+    --studio-panel: rgba(17, 34, 68, 0.04);
+    --studio-panel-strong: rgba(17, 34, 68, 0.07);
+    --studio-line: rgba(17, 34, 68, 0.1);
+    --studio-cream: #112244;
+    --studio-cream-dim: #4a5a74;
+    --studio-muted: #4a5a74;
+    --studio-ink: #112244;
+    --studio-gold: #a6410a;
+    --studio-gold-deep: #9a4708;
+  }
+
+  /* Dark (the default since the 2026 redesign): near-black ground, warm
+     off-white ink, a hot orange accent. Accent *text* is lifted so it clears
+     AA on the near-black. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --c-canvas: 11 22 38;
+    --c-canvas-sunk: 7 15 27;
+    --c-panel: 17 31 51;
+    --c-panel-alt: 23 40 64;
+    --c-wash: 28 44 66;
+    --c-wash-strong: 40 58 84;
+    --panel-alpha: 1;
+    --panel-blur: 0px;
+    --panel-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 14px 34px -22px rgb(0 0 0 / 0.7);
+    --panel-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.3), 0 26px 52px -28px rgb(0 0 0 / 0.8);
+
+    --c-fg: 239 234 222;
+    --c-fg-soft: 186 182 170;
+    --c-fg-faint: 150 152 148;
+    --c-fg-on-solid: 11 22 38;
+
+    --c-line: 38 55 80;
+    --c-line-soft: 27 42 64;
+
+    --c-accent: 217 163 64;
+    --c-accent-soft: 52 42 24;
+    --c-accent-deep: 233 194 116;
+    --c-accent-hover: 230 182 92;
+    --c-accent-ink: 11 22 38;
+
+    /* Primary solid inverts: a light slab with near-black on it. */
+    --c-navy: 239 234 222;
+    --c-navy-hover: 255 255 255;
+
+    --c-plate: 239 230 214;
+    --c-plate-ink: 11 22 38;
+
+    --bg: #0b1626;
+    --surface: #111f33;
+    --surface-alt: #172840;
+    --ink: #efeade;
+    --muted: #bab6aa;
+    --line: #263750;
+    --navy: #efeade;
+    --navy-dark: #ffffff;
+    --gold: #e9c274;
+    --gold-soft: #d9a340;
+    --studio-bg: #0b1626;
+    --studio-bg-deep: #070f1b;
+    --studio-panel: rgba(255, 255, 255, 0.05);
+    --studio-panel-strong: rgba(255, 255, 255, 0.08);
+    --studio-line: rgba(239, 234, 222, 0.12);
+    --studio-cream: #efeade;
+    --studio-cream-dim: #bab6aa;
+    --studio-muted: #969894;
+    --studio-ink: #0b1626;
+    --studio-gold: #e9c274;
+    --studio-gold-deep: #d9a340;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+
+  * {
+    border-color: rgb(var(--c-line));
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    background-color: rgb(var(--c-canvas));
+    color: rgb(var(--c-fg));
+    font-family: theme("fontFamily.body");
+    font-size: 16px;
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: theme("fontFamily.display");
+    color: inherit;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+  }
+
+  ::selection {
+    background: rgb(var(--c-accent) / 0.22);
+    color: rgb(var(--c-fg));
+  }
+
+  /* Visible, on-brand focus ring */
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--c-canvas));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-fg) / 0.22);
+    border-radius: 99px;
+    border: 2px solid rgb(var(--c-canvas));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--c-fg) / 0.36);
+  }
+
+}
+
+@layer components {
+  .container-bl {
+    @apply mx-auto w-full max-w-content px-5 sm:px-8;
+  }
+
+  /* Liquid-glass surface: near-transparent luminosity fill, soft blur, inset
+     restrained shadow. Used on cards, pills, nav, forms, badges. */
+  .liquid-glass {
+    background: rgb(var(--c-panel) / var(--panel-alpha));
+    border: 1px solid rgb(var(--c-line));
+    backdrop-filter: blur(var(--panel-blur));
+    -webkit-backdrop-filter: blur(var(--panel-blur));
+    box-shadow: var(--panel-shadow);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Frosted glass surface — now the liquid-glass treatment. Kept under the
+     original `.glass` name so every existing card/pill upgrades in one place.
+     A whisper of warm fill keeps content legible over the animated background. */
+  .glass {
+    background: rgb(var(--c-panel) / var(--panel-alpha));
+    border: 1px solid rgb(var(--c-line));
+    backdrop-filter: blur(var(--panel-blur));
+    -webkit-backdrop-filter: blur(var(--panel-blur));
+    box-shadow: var(--panel-shadow);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Skip link.
+     Not `sr-only`: that positions absolutely with `margin: -1px`, so the 1px
+     box sits at its static position and hangs a pixel past the inline edge —
+     which under RTL is the right edge, putting the whole document into
+     horizontal overflow. `position: fixed` keeps it out of the scroll extent
+     entirely, and a logical inset puts it on the correct side in both
+     directions. */
+  .skip-link {
+    position: fixed;
+    inset-inline-start: 1rem;
+    top: 1rem;
+    z-index: 60;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    opacity: 0;
+  }
+  .skip-link:focus {
+    width: auto;
+    height: auto;
+    padding: 0.5rem 1rem;
+    overflow: visible;
+    clip-path: none;
+    opacity: 1;
+    border-radius: 9999px;
+    background: rgb(var(--c-navy));
+    color: rgb(var(--c-fg-on-solid));
+    font-size: 0.875rem;
+    font-weight: 600;
+    outline: 2px solid rgb(var(--c-fg));
+    outline-offset: 2px;
+  }
+
+  /* Edge-faded hairline divider for section rhythm */
+  .hairline {
+    height: 1px;
+    width: 100%;
+    background: rgb(var(--c-line));
+  }
+
+  /* Solid navigation surface — opaque, premium, never see-through */
+  /* Nav pill + dropdown surface — liquid glass over the page, with enough
+     dark fill that links stay legible over bright hero footage. The gradient
+     ring is a plain 1px hairline. */
+  .nav-surface {
+    background: rgb(var(--c-panel) / var(--panel-alpha));
+    border: 1px solid rgb(var(--c-line));
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    box-shadow: var(--panel-shadow);
+    position: relative;
+    transition:
+      box-shadow 360ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* Scrolled: tighten the canvas + bring in the golden-hour accent */
+  .nav-surface--scrolled {
+    box-shadow: var(--panel-shadow-lift);
+  }
+
+  /* Growing gold underline for body/footer links (background-size sweep). */
+  .link-grow {
+    background-image: linear-gradient(90deg, rgb(var(--c-accent)), rgb(var(--c-accent-deep)));
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 0% 1px;
+    transition: background-size 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    padding-bottom: 2px;
+  }
+  .link-grow:hover,
+  .link-grow:focus-visible {
+    background-size: 100% 1px;
+  }
+  [dir="rtl"] .link-grow {
+    background-position: right bottom;
+  }
+
+  /* Animated gold underline for nav links */
+  .nav-link {
+    position: relative;
+  }
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -5px;
+    height: 1.5px;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    border-radius: 2px;
+    background: linear-gradient(90deg, rgb(var(--c-accent)) 0%, rgb(var(--c-accent-deep)) 100%);
+    transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+  [dir="rtl"] .nav-link::after {
+    transform-origin: right center;
+  }
+
+  .glass-hover {
+    transition:
+      border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .glass-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--panel-shadow-lift);
+  }
+
+  /* Gold gradient text */
+  .text-gradient-gold {
+    color: rgb(var(--c-accent-deep));
+  }
+
+  .font-pixel {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+  }
+
+  .font-mondwest {
+    font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+    font-weight: 400;
+  }
+
+  .font-technical {
+    font-family: theme("fontFamily.display");
+    letter-spacing: 0.02em;
+  }
+
+  .liquid-glass-dark {
+    background: rgb(var(--c-canvas-sunk));
+    border: 1px solid rgb(var(--c-line));
+    position: relative;
+    overflow: hidden;
+  }
+
+  /*
+   * A paper band whose colour does not follow the theme.
+   *
+   * The Process section is a deliberate cream interlude: `bg-[#E8E1D2]` is
+   * hard-coded, so the surface is the same in both themes. Its text was not.
+   * `ink`, `cream` and `gold` are legacy aliases pointing at theme tokens that
+   * invert, and `text-ink` resolves to `--c-canvas-sunk` — a *surface* colour,
+   * which in the light theme is cream. So on the cream band, in the site's
+   * default theme, the heading, the subtitle and all five process steps
+   * rendered cream-on-cream at 1.08:1. Measured on every text node in the band:
+   * only the eyebrow and the accent word cleared AA, and in dark mode exactly
+   * those two failed instead.
+   *
+   * Pinning the tokens inside the band fixes every utility in it at once and
+   * leaves the markup alone. The values are the light theme's, because the
+   * paper is always light.
+   */
+  .band-paper {
+    --c-canvas: 245 243 236;
+    --c-canvas-sunk: 17 34 68;
+    --c-fg: 17 34 68;
+    --c-fg-soft: 74 90 116;
+    --c-fg-faint: 80 95 121;
+    --c-fg-on-solid: 255 255 255;
+    --c-line: 216 221 228;
+    --c-line-soft: 232 235 239;
+    --c-accent: 249 112 22;
+    --c-accent-soft: 253 236 225;
+    --c-accent-deep: 166 65 10;
+    --c-accent-hover: 154 71 8;
+    background-color: #e8e1d2;
+  }
+
+  /*
+   * An inverted panel: a card whose surface is the page's *foreground* colour,
+   * so it reads as a dark slab on the light theme and a light one on the dark
+   * theme. `bg-cream` + `text-ink` already pair correctly for that, because
+   * both legacy aliases flip together.
+   *
+   * The accent does not. `--c-accent-deep` is tuned to sit on the page, so on
+   * an inverted surface it lands the wrong way round: rust on navy at 2.53:1 in
+   * light, peach on cream at 1.64:1 in dark. Swapping the accent per theme
+   * inside the panel puts it back on the right side of the surface — 10.4:1 and
+   * 6.1:1 — without touching a single utility class in the markup.
+   */
+  .panel-invert {
+    --c-accent-deep: 255 171 128;
+    --c-accent: 255 171 128;
+  }
+  :root[data-theme="dark"] .panel-invert {
+    --c-accent-deep: 166 65 10;
+    --c-accent: 166 65 10;
+  }
+
+  /*
+   * A solid accent slab that does not follow the theme.
+   *
+   * The service-page CTA band used `bg-gold`, which is `--c-accent-deep` — a
+   * colour tuned to be read *as text on the page*, not used as a fill. In the
+   * dark theme it is a pale peach, so the band became a light slab while its
+   * foreground (`--c-accent-ink`, white in both themes) stayed white: 1.64:1.
+   * In the light theme it was a rust slab carrying dimmed page-ink at 2.60:1.
+   * Neither theme worked.
+   *
+   * Pinning it makes the band a stable brand moment, the way the navy buttons
+   * already are, and white on this rust is 5.11:1 at every size.
+   */
+  .band-accent {
+    --c-accent-deep: 166 65 10;
+    --c-accent: 249 112 22;
+    --c-accent-ink: 255 255 255;
+    --c-canvas-sunk: 17 34 68;
+    --c-fg: 255 255 255;
+    background-color: rgb(166 65 10);
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 uppercase text-accent-deep;
+    font-family: theme("fontFamily.display");
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+  }
+
+  /* Animated gradient hairline border for featured cards */
+  .border-glow {
+    border: 1px solid rgb(var(--c-accent) / 0.35);
+  }
+}
+
+@layer utilities {
+  /* Subtle film grain over the whole page */
+  .grain::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.02;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .mask-fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 6%,
+      #000 94%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 6%,
+      #000 94%,
+      transparent
+    );
+  }
+
+  /* Tight edge fade for a marquee inside a narrow card: the track is wider
+     than its box on purpose, and a hard cut mid-word reads as a bug. */
+  .mask-fade-edges {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 14px,
+      #000 calc(100% - 22px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 14px,
+      #000 calc(100% - 22px),
+      transparent 100%
+    );
+  }
+
+  /* Mirror directional icons (arrows) under RTL so they point the reading way. */
+  /* Arabic is cursive: the Latin display scales carry tracking to open up
+     uppercase runs, and the same letter-spacing pulls Arabic joins apart.
+     Reset it for the headings and eyebrows that inherit those scales. */
+  [dir="rtl"] .eyebrow,
+  [dir="rtl"] h1,
+  [dir="rtl"] h2,
+  [dir="rtl"] h3 {
+    letter-spacing: normal;
+  }
+
+  [dir="rtl"] .rtl-flip {
+    transform: scaleX(-1);
+  }
+}
+
+/* Mobile perf: the big blurred background blobs animate continuously, which is
+   the heaviest always-on effect. On touch/coarse-pointer devices (phones) drop
+   the drift and serve a static gradient — saves GPU + battery, no visual loss. */
+@media (hover: none) and (pointer: coarse) {
+  .animate-float-blob,
+  .animate-float-blob-slow {
+    animation: none;
+  }
+}
+
+/* Homepage studio-reference utilities. PP NeueBit handles pixel eyebrows and
+   PP Mondwest supplies the distinctive accent words used across every page. */
+
+.font-studio-body {
+  font-family: theme("fontFamily.body");
+}
+
+.font-studio-serif {
+  font-family: 'PP Mondwest', 'Fraunces', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.font-studio-pixel {
+  font-family: 'PP NeueBit', 'Space Mono', ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.studio-reference-page {
+  font-family: Inter, system-ui, sans-serif;
+  color-scheme: dark;
+  color: var(--studio-cream);
+  background-color: var(--studio-bg);
+}
+
+.studio-reference-section {
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 0%, rgba(232, 193, 115, 0.13), transparent 72%),
+    linear-gradient(180deg, var(--studio-bg) 0%, var(--studio-bg-deep) 100%);
+}
+
+.studio-reference-panel {
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-line);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.08),
+    0 24px 80px -44px rgba(0, 0, 0, 0.85);
+}
+
+.studio-reference-card {
+  background: var(--studio-panel-strong);
+  border: 1px solid var(--studio-line);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.07),
+    0 24px 70px -44px rgba(0, 0, 0, 0.8);
+}
+
+.studio-reference-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.16);
+  background: rgba(255, 255, 255, 0.055);
+  padding: 0.34rem 1rem 0.28rem;
+  color: var(--studio-gold);
+  font-family: 'PP NeueBit', 'Space Mono', ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08);
+}
+
+.studio-grain {
+  position: relative;
+}
+
+.studio-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.055;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.studio-accent {
+  color: var(--studio-gold);
+  font-family: 'PP Mondwest', 'Fraunces', Georgia, serif;
+  font-weight: 400;
+  font-style: italic;
+}
+
+/* Reference button shadows */
+.studio-shadow-primary {
+  box-shadow:
+    0 1px 2px 0 rgba(5, 26, 36, 0.1),
+    0 4px 4px 0 rgba(5, 26, 36, 0.09),
+    0 9px 6px 0 rgba(5, 26, 36, 0.05),
+    0 17px 7px 0 rgba(5, 26, 36, 0.01),
+    0 26px 7px 0 rgba(5, 26, 36, 0),
+    inset 0 2px 8px 0 rgba(255, 255, 255, 0.5);
+}
+.studio-shadow-secondary {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.05),
+    0 4px 30px rgba(0, 0, 0, 0.08);
+}
+
+/* Scroll-trigger entrance */
+@keyframes fadeInUp {
+  0% { opacity: 0; transform: translateY(30px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in-up {
+  animation: fadeInUp 0.8s ease-out forwards;
+  opacity: 0;
+}
+
+/* Seamless works marquee (duplicated strip translates -50%) */
+@keyframes studio-marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-studio-marquee {
+  animation: studio-marquee 30s linear infinite;
+}
+@media (max-width: 767px) {
+  .animate-studio-marquee {
+    animation-duration: 14s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up {
+    animation: none;
+    opacity: 1;
+  }
+  .animate-studio-marquee {
+    animation: none;
+  }
+}
+
+/* Partner-section cursor thumbnails: fade out + scale down over 1s */
+@keyframes studio-thumb-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; scale: 0.6; }
+}
+.studio-thumb-fade {
+  animation: studio-thumb-out 1000ms ease-out forwards;
+}
+
+/* Homepage composition: the project image occupies the entire right half,
+   while every other tile keeps the shared Panel typography and states. */
+.home-board > div > * { min-width: 0; gap: 8px; }
+@media (min-width: 1180px) {
+  .home-board { padding: 6px; }
+  .home-board > div { gap: 8px; }
+  /* Tighter cards, board only: at 1440 the four columns narrow enough
+     that content, not the row template, sets the height. */
+  .home-board > div > * { padding: 0.8rem 0.9rem; }
+}
+@media (min-width: 1180px) {
+  /* Fluid rather than a fixed 254px: the home page is meant to land inside one
+     viewport, and on a 900px-tall screen two fixed rows plus the hero and the
+     strip do not. `vh` lets the board give height back on a shorter screen
+     instead of pushing the fold off the bottom. */
+  .home-board > div { grid-template-rows: repeat(2, minmax(clamp(142px, 29vh, 316px), auto)); }
+  .home-projects > div:first-child, .home-projects > p, .home-projects ul, .home-projects > div:last-child { width: 47%; }
+  .home-projects > div:nth-of-type(2) { display: contents; }
+  .home-projects .project-track { position: absolute; inset: 18px 18px 18px 52%; height: auto; }
+  .home-projects > div:nth-of-type(2) > ul { margin-top: auto; margin-bottom: auto; }
+}
+/* Short laptop screens (1280×720, 1366×768). The rows above are sized by
+   their tallest tile's content, not by the screen, so on a 720px-tall window
+   the board ran 117px past the fold. Here the spacing tightens, and only the
+   spacing: every tile keeps all of its content. Taller screens never match. */
+@media (min-width: 1180px) and (max-height: 820px) {
+  .home-hero h1 { font-size: clamp(2rem, 3.1vw, 2.9rem); }
+  .home-hero p { margin-top: 0.35rem; }
+  /* The button and its note sat in the headline's row and made it 91px tall
+     for a 41px line; spanning both rows lets the headline row be its own size. */
+  .home-hero > div:last-child { grid-row: 1 / span 2; }
+  /* The note under the button: two lines instead of three. */
+  .home-hero > div:last-child p { max-width: 34ch; }
+  .tools-strip > div > div:first-child { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+  .home-projects ul { gap: 0.5rem; }
+  .home-board > div { gap: 5px; grid-template-rows: repeat(2, auto); }
+  .home-board > div > * { padding: 0.55rem 0.8rem; gap: 5px; }
+  .home-board .icon-tile { height: 2rem; width: 2rem; border-radius: 0.7rem; }
+  .home-board .icon-tile svg { width: 17px; height: 17px; }
+  .home-board ul.space-y-2\.5 > * + * { margin-top: 0.3rem !important; }
+  .home-board ol.divide-y > li { padding-top: 0.26rem; padding-bottom: 0.26rem; }
+  .home-board .my-auto.gap-2\.5 { gap: 0.4rem; }
+  .home-board .my-auto.gap-2\.5 a { padding-top: 0.2rem; padding-bottom: 0.2rem; font-size: 0.75rem; }
+  .home-board .text-\[2\.4rem\] { font-size: 2rem; }
+  .home-board img.mx-auto { max-width: 6.5rem; }
+}
+@media (max-width: 639px) {
+  .home-board { padding: 0; background: none !important; }
+  .home-board > div { padding: 6px 3px 16px; scroll-padding-inline: 3px; }
+  .home-board > div > * { min-height: 310px; }
+  .home-projects ul { display: none; }
+  .home-projects .project-track { height: 170px; }
+}
+@keyframes overlay-enter { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+.overlay-panel { animation: overlay-enter 280ms cubic-bezier(.16,1,.3,1); }
+.overlay-backdrop { animation: backdrop-enter 200ms ease-out; }
+
+/* The project archive opens as a floating cylinder, keeping the page visible
+   through the backdrop. The selected screenshot gets its own browser canvas. */
+.showcase-dialog { max-width: none; height: 100dvh; }
+.showcase-dialog--immersive { background: transparent; }
+.showcase-overlay .overlay-backdrop { background: rgb(25 33 45 / .58); backdrop-filter: blur(10px); }
+.showcase-dialog-header { position: absolute; inset: 18px 20px auto; z-index: 5; pointer-events: none; }
+.showcase-dialog-header button { pointer-events: auto; background: rgb(30 40 57 / .65); color: white; border-color: rgb(255 255 255 / .25); width: 48px; height: 48px; }
+.showcase-dialog--immersive > [data-lenis-prevent] { overflow: hidden; }
+.immersive-reel { height: 100dvh; padding-top: 48px; }
+.project-cylinder-stage { flex: 1; min-height: 0; }
+.project-cylinder-stage > div:first-child { top: 53%; }
+.immersive-reel > p { color: white; font-size: 12px; margin: 0; padding-bottom: 0; }
+.project-reel-controls { flex-shrink: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.project-reel-controls > p { color: rgb(255 255 255 / .85); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.project-hover-label { position: absolute; top: 0; left: 0; z-index: 4; pointer-events: none; max-width: 250px; border-radius: 13px; padding: 12px 16px; background: #f57918; color: white; box-shadow: 0 12px 35px rgb(244 113 20 / .22); }
+.project-hover-label span { display: block; margin-bottom: 3px; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.project-hover-label strong { font-size: 14px; line-height: 1.25; display: block; }
+.showcase-dialog--preview { background: rgb(var(--c-panel)); }
+.project-browser-toolbar { position: sticky; top: 0; z-index: 3; min-height: 78px; padding: 14px 90px 14px 20px; background: rgb(var(--c-panel)); border-bottom: 1px solid rgb(var(--c-line)); }
+.project-browser-caption { padding: 18px 24px; border-bottom: 1px solid rgb(var(--c-line)); }
+.showcase-dialog--immersive [data-lenis-prevent] > div > div[hidden] { display: none; }
+.showcase-dialog--immersive [data-lenis-prevent] > div:not([hidden]) > .p-4 { margin: 80px auto 20px; max-width: 1100px; max-height: calc(100dvh - 100px); overflow-y: auto; border-radius: 24px; background: rgb(var(--c-panel)); }
+@media (hover: hover) and (pointer: fine) {
+  .project-cylinder-card:hover { box-shadow: 0 0 0 2px #f57918, 0 16px 32px rgb(0 0 0 / .18); }
+}
+@media (max-width: 640px) {
+  .project-browser-toolbar { padding: 12px 70px 12px 12px; gap: 8px; }
+  .project-browser-caption { padding: 16px; }
+  .showcase-dialog-header { inset: 12px 12px auto; }
+  .project-reel-controls { gap: 8px; }
+  .project-reel-controls > p { text-align: center; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-overlay .overlay-panel { animation: backdrop-enter 180ms ease-out; }
+}
+
+/*
+ * Frosted content cards: let the mesh gradient (MeshBackground) glow through.
+ * Translucency only, no backdrop-filter. The gradient behind is already a
+ * blur, so it reads as frosted glass, and a real backdrop blur over an
+ * animated canvas would re-blur every card on every frame.
+ * Floating surfaces (overlays, dialogs) stay opaque.
+ * Contrast: white at 0.74 over the darkest light-mode gradient colour is
+ * ~#f4f9fd, and dark panel over the brightest dark colour stays near
+ * #15243f, so card text keeps its AA margins.
+ */
+.bg-panel.shadow-card,
+.bg-panel.rounded-card {
+  --tw-bg-opacity: 0.74;
+}
+.overlay-panel .bg-panel,
+[role="dialog"] .bg-panel {
+  --tw-bg-opacity: 1;
+}
+
+/*
+ * Ascend Higher plum, for /leader-in-you. The page is Dr. Owen Fernandes's
+ * program, so it wears his brand colour instead of the site's orange. Only the
+ * accent tokens move; surfaces, ink and hairlines stay the site's own, and the
+ * dark set lightens the accent text so it keeps AA on the navy ground.
+ */
+.theme-ascend {
+  --c-accent: 168 30 124;
+  --c-accent-soft: 247 230 241;
+  --c-accent-deep: 122 16 92;
+  --c-accent-hover: 104 12 78;
+  --c-accent-ink: 255 255 255;
+}
+:root[data-theme="dark"] .theme-ascend {
+  --c-accent: 214 72 168;
+  --c-accent-soft: 58 22 52;
+  --c-accent-deep: 240 150 210;
+  --c-accent-hover: 226 110 190;
+  --c-accent-ink: 24 8 20;
+}
+
+/* The still mesh gradient behind every page (MeshBackground.tsx). Captured
+   from the shader that used to draw it; per orientation. The night theme
+   drops the old mesh for a flat navy ground with a faint gold glow, so it does not fight the new palette. */
+.mesh-bg {
+  /* Sand: a low sun glow over the limestone ground. */
+  background: rgb(var(--c-canvas)) radial-gradient(70% 55% at 85% 0%, rgb(217 163 64 / 0.16), transparent 70%) no-repeat;
+}
+:root[data-theme="dark"] .mesh-bg {
+  background: rgb(var(--c-canvas)) radial-gradient(60% 50% at 80% 0%, rgb(217 163 64 / 0.10), transparent 70%) no-repeat;
+}
+@media (orientation: portrait) {
+  .mesh-bg { background-image: radial-gradient(80% 45% at 85% 0%, rgb(217 163 64 / 0.16), transparent 70%); }
+  :root[data-theme="dark"] .mesh-bg { background-image: radial-gradient(70% 40% at 80% 0%, rgb(217 163 64 / 0.10), transparent 70%); }
+}
+
+/* Homepage headline: an accent underline draws in under the second sentence,
+   once, from first paint. Pure CSS on a pseudo-element, so it runs before
+   hydration and never moves the text (moving text delayed LCP). */
+.hero-mark {
+  position: relative;
+  white-space: nowrap;
+}
+.hero-mark::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.02em;
+  height: 0.09em;
+  border-radius: 999px;
+  background: rgb(var(--c-accent));
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: hero-mark 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.35s forwards;
+}
+[dir="rtl"] .hero-mark::after { transform-origin: right center; }
+@keyframes hero-mark {
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-mark::after { animation: none; transform: none; }
+}
+/* Under a Kinetic headline: draw only once the words have landed (the last
+   word settles at ~1s), and resume rather than replay after hydration. */
+.hero-mark--late::after {
+  animation-delay: calc(1.05s - var(--kw-t, 0ms));
+}
+
+/* A swipeable strip with no visible scrollbar: the arrows and edge fades say there is more. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Kinetic headline words (Kinetic css): each word rises out of its clip from
+   first paint, before hydration, with maskUp's timing and the 45ms stagger.
+   Under reduced motion the words are simply in place: the global rule above
+   shortens durations but not delays, so the animation is switched off here. */
+.kw {
+  /* --kw-t: how long the page had been showing when the client took over
+     (entry-client.tsx), so the re-rendered words resume instead of restarting. */
+  animation: kw-rise 0.85s cubic-bezier(0.16, 1, 0.3, 1) calc(0.1s + var(--i, 0) * 45ms - var(--kw-t, 0ms)) both;
+}
+@keyframes kw-rise {
+  from { transform: translateY(115%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kw { animation: none; }
+}

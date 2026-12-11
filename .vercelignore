@@ -1,0 +1,3 @@
+# Kept out of every deployment upload.
+/work-raw
+*.log

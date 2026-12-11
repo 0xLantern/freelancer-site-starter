@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/brand/icon/icon.svg" />
+    <link rel="icon" type="image/x-icon" href="/brand/favicon/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/favicon/icon-192.png" />
+    <link rel="apple-touch-icon" href="/brand/favicon/icon-180.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1626" />
+
+    <!-- Resolve the palette before first paint so there is no flash of the
+         wrong theme. Dark is what a new visitor gets; an explicitly saved
+         preference always wins, under the key used by src/lib/useTheme.ts. -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("site-theme");
+          var theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+          if (theme === "light") {
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute("content", "#efe6d6");
+          }
+        } catch (e) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
+
+    <!-- Google Analytics and Clarity, from gaId and clarityId in src/site.config.ts
+         (the site-html plugin in vite.config.ts). Nothing is added while both are "". -->
+    <!--analytics-->
+
+    <!-- Pre-hydration reveal fallback. framer-motion prerenders scroll-reveal
+         targets with inline opacity:0 / off-canvas transforms, so until the JS
+         bundle hydrates, the page would look blank below the fold. CSS
+         animations outrank inline styles, so this force-reveals everything
+         after ~2s, but only while <html> lacks .js-ready, which
+         entry-client.tsx adds the moment the bundle executes. Fast connections
+         never see it; slow or failed JS gets a readable page. -->
+    <style>
+      @keyframes reveal-fallback {
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      html:not(.js-ready) [style*="opacity:0"],
+      html:not(.js-ready) [style*="opacity: 0"],
+      html:not(.js-ready) [style*="115%"] {
+        animation: reveal-fallback 0.7s ease 2.2s forwards;
+      }
+    </style>
+
+    <!-- Primary SEO, per-route title/description/canonical injected at build time -->
+    <!--app-head-->
+    <!-- Site-wide meta and the organisation/person/website JSON-LD come from
+         src/site.config.ts through buildHeadTags in src/lib/seo.ts. -->
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="root"><!--app-html--></div>
+
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
